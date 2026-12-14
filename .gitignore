@@ -1,0 +1,58 @@
+# =========================================================
+# Segredos e configuração local — NUNCA versionar
+# =========================================================
+**/.env
+**/.env.*
+!**/.env.example
+**/application-local.properties
+**/application-*-local.properties
+**/application-secret*.properties
+**/docker-compose.override.yml
+**/secrets/
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/*.keystore
+
+# =========================================================
+# Backups e exports com dados de clientes
+# =========================================================
+**/backups/
+**/*.dump
+**/*.sql.gz
+relatorio_*.csv
+
+# =========================================================
+# Build e artefatos
+# =========================================================
+**/target/
+**/build/
+**/dist/
+**/out/
+**/node_modules/
+**/logs/
+*.log
+*.tmp
+**/.mvn/wrapper/maven-wrapper.jar
+
+# =========================================================
+# IDE e sistema operacional
+# =========================================================
+.idea/
+**/*.iml
+.vscode/
+**/.classpath
+**/.project
+**/.settings/
+**/.factorypath
+**/.apt_generated/
+.DS_Store
+Thumbs.db
+
+# =========================================================
+# Ferramentas locais
+# =========================================================
+.github/modernize/
+.claude/settings.local.json
+.claude/*.local.json

@@ -1,0 +1,21 @@
+package com.example.demo.dto;
+
+import com.example.demo.domain.Product;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+
+public record ProductResponseDTO(
+    UUID id,
+    String name,
+    BigDecimal price
+) {
+    public static ProductResponseDTO fromEntity(Product product) {
+        return new ProductResponseDTO(
+            product.getId(),
+            product.getName(),
+            product.getPrice()
+        );
+    }
+}

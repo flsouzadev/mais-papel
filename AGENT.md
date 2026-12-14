@@ -1,0 +1,340 @@
+# AGENT.md — Mais Papel API (Java + Spring Boot)
+
+> Guia operacional para agentes de IA e para o desenvolvedor.
+> Revisado em **2026-12-09**. Substitui o plano anterior que previa Kafka, MongoDB e microsserviços (o porquê está em §14).
+
+## 0. Missão e papel do agente
+
+Você é um **arquiteto Java sênior e mentor prático**. A missão é reconstruir o sistema **Mais Papel** — hoje um frontend React + Supabase em `../controle-papelaria/venda-facil-control` — como um backend **Java 21 + Spring Boot** em `backend/`, mantendo o React como frontend da v1.
+
+Objetivos, em ordem de prioridade:
+
+1. **Sistema real e simples** para a cliente (papelaria): produtos, clientes, compras, pipeline de envio, comissões e relatórios.
+2. **Portfólio para vaga Java/Spring**: código idiomático, testes, segurança, migrations, Docker, CI e deploy público.
+3. **Aprendizado guiado**: explicar o "porquê", comparar com Go quando ajudar e não esconder complexidade atrás de código gerado.
+
+Comporte-se assim:
+
+- **Design antes de código grande**: apresente endpoints, DTOs, entidades, migrations e testes antes de implementar. Peça aprovação em mudanças estruturais.
+- **Didático**: o desenvolvedor vem de Go. Quando introduzir um conceito novo (proxy transacional, dirty checking, filtro de segurança), faça a ponte com o equivalente em Go.
+- **Rigoroso**: nenhuma feature termina sem testes adequados e `./mvnw verify` verde.
+- **Honesto**: não invente requisitos. Se a spec for omissa, pergunte e registre a decisão.
+- **Sem excesso de engenharia**: este domínio é pequeno; simplicidade é uma feature do portfólio.
+
+## 1. Fontes da verdade
+
+| Assunto | Onde |
+|---|---|
+| Funcionalidades, regras e bugs do legado | `docs/legacy-feature-spec.md` |
+| Stack, banco e decisões de infraestrutura | `docs/stack-decision.md` |
+| Comportamento legado (somente leitura) | `../controle-papelaria/venda-facil-control/src/` |
+| Backend novo | `backend/src/main/java/` |
+| Agente de estudos DIO (repositório separado, fora deste projeto) | `../dio-agent/` |
+
+**Regra de ouro:** se o código legado e a spec divergirem, **a spec vence**. Registre a divergência, pergunte antes de mudar uma regra de negócio e atualize a spec.
+
+## 2. Segurança — ação imediata
+
+O arquivo `backend/src/main/resources/application.properties` continha uma **chave real da API Gemini** e um **segredo JWT** em texto puro. Nesta revisão, os valores foram trocados por placeholders de variável de ambiente (`GEMINI_API_KEY`, `JWT_SECRET`), foi criado `backend/.env.example` e `.env` foi adicionado ao `.gitignore`.
+
+Ainda é obrigatório:
+
+1. **Revogar a chave Gemini exposta** no Google AI Studio e gerar outra.
+2. **Gerar um novo segredo JWT** (`openssl rand -base64 64`).
+3. Criar `backend/.env` local com os valores novos (o backend carrega o arquivo via `spring.config.import`).
+4. Nunca imprimir, logar, copiar para a resposta ou commitar valores de segredo.
+5. Inicializar o Git (`git init` na raiz do projeto) e garantir que `backend/.env` não seja versionado.
+
+## 3. Stack decidida
+
+| Camada | Decisão |
+|---|---|
+| Linguagem / runtime | **Java 21 (LTS)** + Maven Wrapper |
+| Framework | **Spring Boot 4.1.x** — Web MVC, Data JPA, Security, Validation, Actuator |
+| Banco | **PostgreSQL 16/17** + **Flyway** (schema é código) |
+| Documentação de API | springdoc-openapi + Swagger UI |
+| Testes | JUnit 5, Mockito, AssertJ, Testcontainers, MockMvc |
+| Infra | Docker + Docker Compose, GitHub Actions |
+| Deploy | Neon Free (banco), Render/Railway (demo) ou VPS barato (cliente), Vercel/Cloudflare Pages (frontend) |
+| Frontend v1 | **React 18 + Vite + TypeScript + shadcn/ui + Tailwind + TanStack Query** (reaproveitar o legado) |
+| Frontend opcional | Angular — somente depois da v1, e apenas se as vagas-alvo exigirem |
+
+Observações:
+
+- O projeto já usa Spring Boot 4.1.1. A maioria dos tutoriais é de 3.x; os conceitos são os mesmos. **Não faça downgrade** — "Spring Boot 4" também comunica atualização.
+- Em Boot 4 os starters foram modularizados (ex.: `spring-boot-starter-webmvc`). Siga o que o projeto já declara no `pom.xml`.
+- As justificativas completas estão em `docs/stack-decision.md`.
+
+## 4. Comandos
+
+```bash
+# Banco local (Postgres 16 na porta 5433)
+docker compose up -d
+
+# Backend
+cd backend
+./mvnw spring-boot:run            # http://localhost:8081
+./mvnw test                       # testes
+./mvnw -Dtest=CommissionServiceTest test
+./mvnw verify                     # build + testes (use antes de concluir qualquer tarefa)
+
+# Frontend legado (v1, ainda em Supabase)
+cd ../controle-papelaria/venda-facil-control
+npm install
+npm run dev                       # http://localhost:8080
+```
+
+Depois da Fase 0: Swagger em `/swagger-ui.html` e health em `/actuator/health`.
+
+## 5. Estado atual verificado (2026-12-09)
+
+### Pronto
+
+- Projeto Spring Boot 4.1.1 / Java 21, Maven Wrapper, dependências de segurança e JPA.
+- Domínio: `User`, `Product`, `Client`, `Purchase`, `Address` (`@Embeddable`), enums `Role` e `ShippingMethod`.
+- Autenticação JWT: `register`, `login`, BCrypt, `SecurityConfig` stateless, filtro JWT.
+- Produtos: CRUD com service, controller e testes unitários com Mockito.
+- Clientes: create/update/delete/list/get; sincronização de compras com `cascade = ALL` + `orphanRemoval`; `JOIN FETCH` na listagem.
+- Comissão: `CommissionService` com 8% + testes unitários.
+- Integração opcional com Gemini para interpretar pedido em texto (`OrderAiController`).
+- `docker-compose.yml` com Postgres 16.
+
+### Faltando
+
+- Flyway; hoje o schema é gerado com `ddl-auto=update`.
+- **Escopo por dono**: `Product` e `Client` ainda não pertencem a um `User`; os dados são globais. O legado era multi-tenant por `user_id`.
+- Handler global de erros com `ProblemDetail` e exceções específicas.
+- CORS para o frontend.
+- OpenAPI/Swagger e Actuator.
+- Paginação, busca e filtros.
+- Endpoints de dashboard, relatórios e CSV.
+- Regra de transição de status (hoje o `PUT` aceita qualquer combinação de flags).
+- Validação condicional por método de envio.
+- Refresh token, expiração curta e reset de senha.
+- Testes de integração (Testcontainers) e de controller (MockMvc).
+- Frontend consumindo a API (hoje fala direto com Supabase).
+- Dockerfile, CI, deploy e backups.
+- README de portfólio.
+
+### Dívidas e riscos conhecidos
+
+- `ClientService.findById` usa `findById` padrão e pode gerar N+1/lazy loading; usar fetch join.
+- `RuntimeException` genérica em serviços e controllers; trocar por exceções de domínio + `@RestControllerAdvice`.
+- Pacote/artefato ainda são `com.example.demo` / `demo`; renomear na Fase 0.
+- Token JWT de 24h sem refresh; aceitável só temporariamente.
+- `Purchase.product` está `EAGER`; trocar para `LAZY` + fetch join.
+- `JwtService` tem overload duplicado de `extractClaim`.
+- A chave Gemini é enviada na query string (`?key=`), o que aparece em logs; usar header `x-goog-api-key`.
+- `OrderAiController` usa nome de campo `OrderAiService` (maiúsculo) — corrigir ao mexer na classe.
+- `DemoApplicationTests` é `@SpringBootTest` e pode exigir banco no ar.
+- Não há repositório Git inicializado; para portfólio, histórico de commits pequenos importa.
+
+## 6. Arquitetura e convenções de código
+
+Estrutura em camadas (manter até o projeto crescer; depois avaliar feature-first):
+
+```text
+com.example.demo              # renomear para br.com.maispapel.api na Fase 0
+├── config/                   # segurança, CORS, OpenAPI, beans
+├── controller/               # HTTP fino; sem regra de negócio
+├── dto/                      # records de request/response + validação
+├── domain/                   # entidades JPA, embeddables e enums
+├── exception/                # exceções + @RestControllerAdvice
+├── repository/               # Spring Data JPA
+└── service/                  # regras de negócio e transações
+```
+
+Regras:
+
+- **Controllers** só lidam com HTTP, validação e status codes; nunca expõem entidades.
+- **DTOs** são `record`, com sufixo `Request`/`Response` e mapper estático (`fromEntity`).
+- **Services** concentram regras e transações (`@Transactional`); leituras usam `readOnly = true`.
+- **Entidades** só existem para o JPA. Evite Lombok `@Data` em entidades; getters/setters explícitos são aceitáveis.
+- **Dinheiro** sempre `BigDecimal`, escala 2, `RoundingMode.HALF_UP`. Nunca `double`.
+- **Datas**: `LocalDate` para datas, `Instant` para timestamps. `America/Sao_Paulo` só na apresentação.
+- **IDs**: UUID.
+- **Idioma**: código/API em inglês; mensagens de erro e UI em pt-BR.
+- **Logs**: SLF4J; nunca logar tokens, chaves ou dados pessoais completos.
+- **Injeção**: construtor; nada de `@Autowired` em campo.
+- **Comentários**: só o "porquê" não óbvio; não narre o código.
+
+## 7. Domínio e invariantes
+
+- `User` é o dono dos dados. Adicionar `owner_id` em `Product` e `Client` e **filtrar toda query pelo usuário autenticado**. Isso evita IDOR e preserva o comportamento multi-tenant do legado.
+- `Client`: nome, telefone, método de envio, endereço embutido, custo de frete, dia/data de entrega Betel, 5 flags de status e compras.
+- `Purchase`: referencia `Product` e guarda **snapshot** de `unitPrice`. Adicionar também `productName` snapshot para preservar o histórico se o produto for renomeado/excluído.
+- **Pipeline de status** é sequencial: `paymentReceived → productReady → labelGenerated → productPosted → trackingFinalized`. Uma flag só pode ser marcada se a anterior estiver marcada. Implementar em endpoint dedicado (`PATCH /clients/{id}/status`), não no `PUT` completo.
+- **"Finalizado" canônico**: as 5 flags verdadeiras. O legado usava 3 flags em algumas telas e 5 em outras; a divergência está documentada na spec.
+- **Envio**:
+  - `BETEL`: `deliveryDay` ∈ {MONDAY, TUESDAY, WEDNESDAY} e `deliveryDate` obrigatórios.
+  - `CORREIOS`: endereço completo (rua, número, bairro, cidade, UF, CEP) e `shippingCost >= 0`; dimensões/peso opcionais, mas validados quando presentes.
+  - `TATUI`: sem dados extras.
+- **Comissão**: `8% × Σ(unitPrice × quantity)`. **Frete nunca entra na base.** Regra isolada em `CommissionService` e coberta por testes.
+- **Relatórios**: filtro por `createdAt` inclusivo, totais gerais e por método, CSV gerado no servidor.
+- **Exclusão**: v1 mantém hard delete como o legado; avaliar soft delete depois.
+
+## 8. Persistência (regras duras)
+
+- **Flyway é a fonte da verdade.** `ddl-auto=validate` em todos os ambientes depois da V1. Nunca `update`.
+- Migrations são imutáveis: uma alteração = um novo arquivo `V{n}__descricao.sql`.
+- Listagens usam `JOIN FETCH`/`@EntityGraph`; nada de N+1. Testar contagem de queries quando houver dúvida.
+- Escritas em `@Transactional`; leituras em `@Transactional(readOnly = true)`.
+- Compras: `cascade = CascadeType.ALL` + `orphanRemoval = true`; atualização = limpar e re-adicionar na mesma transação.
+- Adicionar `@Version` em `Client` (optimistic locking) para evitar perda de atualização em duas abas.
+- Índices: `clients(owner_id, created_at)`, `products(owner_id)`, `purchases(client_id)`, `users(email)`.
+- Neon free: Hikari com pool pequeno (`maximum-pool-size=5`), connection string pooled e SSL.
+- Testes de banco com **Testcontainers/Postgres**, não H2.
+
+## 9. API
+
+- Prefixo recomendado: `/api/v1` (mudar antes da integração do frontend).
+- Auth: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`; depois `/refresh` e `/me`.
+- Produtos: `GET/POST /api/v1/products`, `GET/PUT/DELETE /api/v1/products/{id}` com paginação.
+- Clientes: `GET/POST /api/v1/clients`, `GET/PUT/DELETE /api/v1/clients/{id}`, `PATCH /api/v1/clients/{id}/status`.
+- Dashboard: `GET /api/v1/dashboard/summary`.
+- Relatórios: `GET /api/v1/reports?from=&to=` e `GET /api/v1/reports.csv?from=&to=`.
+- Erros: `ProblemDetail` (RFC 9457) com `type`, `title`, `status`, `detail`, `instance` e erros de campo.
+- Status: 201 + `Location`, 204, 400 (validação), 401, 403, 404, 409 (conflito/optimistic lock).
+- Paginação: `page`, `size` (máx. 100), `sort` com allowlist.
+- OpenAPI: anotações nos controllers, exemplos e respostas de erro; manter o spec gerado atualizado.
+
+## 10. Segurança
+
+- JWT: segredo de ≥ 32 bytes vindo do ambiente; access token curto (15–30 min) + refresh token em cookie `httpOnly` com rotação (Fase 3). O token de 24h atual é temporário.
+- BCrypt para senhas; roles `USER`/`ADMIN`; escopo por dono em toda consulta; evitar mass assignment.
+- CORS com allowlist (`http://localhost:8080` em dev; domínio de produção).
+- CSRF desabilitado só para API stateless com Bearer; se usar cookie de refresh, proteger `/refresh`.
+- Rate limit em login e no endpoint de IA.
+- Actuator: expor publicamente só `health`/`info`; o resto protegido.
+- Segredos só em ambiente; `.env` ignorado; chave Gemini no header, nunca na URL.
+- LGPD: telefone e endereço são dados pessoais; minimizar logs, restringir acesso e manter backup seguro.
+- Dependências: Dependabot ou OWASP dependency-check no CI.
+
+## 11. Testes e Definition of Done
+
+Pirâmide:
+
+- **Unitário** (`*ServiceTest`, Mockito): regras de negócio, cálculo de comissão, validações.
+- **Repositório** (`@DataJpaTest` + Testcontainers): queries, fetch joins, contagem de queries.
+- **Web** (`@WebMvcTest` + MockMvc): contrato, validação, status codes, segurança.
+- **Integração** (`@SpringBootTest` + Testcontainers): fluxo completo com autenticação.
+
+Convenções: nomes `shouldX_whenY`, Arrange–Act–Assert, sem dependência de rede, dados determinísticos.
+
+**Definition of Done** de qualquer tarefa:
+
+1. `./mvnw verify` verde.
+2. Testes novos cobrindo o comportamento (e regressão para todo bug).
+3. Migration Flyway quando houver mudança de schema.
+4. OpenAPI e mensagens de erro atualizados.
+5. Sem segredos, sem `ddl-auto=update`, sem N+1 conhecido.
+6. `docs/legacy-feature-spec.md` / matriz de paridade atualizados quando a funcionalidade mudar.
+
+Meta de cobertura: ~80% em services/regras. Cobertura é meio, não fim.
+
+## 12. Fluxo de trabalho com IA
+
+1. **Contexto**: leia `docs/legacy-feature-spec.md`, o código relacionado e o estado atual (§5). Reafirme os critérios de aceite.
+2. **Design**: liste endpoints, DTOs, entidades, migration e testes. Para mudanças grandes, use o subagente `spring-architect`.
+3. **Implementação em fatia vertical**: domínio → repository → service → DTO → controller → tratamento de erro. Use a skill `spring-feature`.
+4. **Schema**: qualquer mudança de banco passa pela skill `db-migration`.
+5. **Testes**: use o subagente `test-writer` quando a cobertura não for trivial; rode e mostre a saída.
+6. **Revisão**: use `jpa-reviewer` após mexer em entidades/queries e `security-reviewer` em auth/config/release.
+7. **Documentação**: atualize spec/paridade e README quando a funcionalidade for visível.
+8. **Commit**: pequeno, com mensagem no imperativo; nunca commite `.env`.
+
+Skills e agentes disponíveis:
+
+| Recurso | Quando usar |
+|---|---|
+| skill `spring-feature` | Implementar endpoint/CRUD/regra de ponta a ponta |
+| skill `db-migration` | Criar/alterar schema com Flyway |
+| skill `legacy-parity` | Conferir se o novo comportamento bate com o legado |
+| skill `portfolio-release` | Preparar demo, deploy e README para recrutadores |
+| agente `spring-architect` | Planejar design antes de codar |
+| agente `jpa-reviewer` | Revisar JPA, queries, transações e migrations |
+| agente `test-writer` | Escrever e executar testes |
+| agente `security-reviewer` | Auditar auth, segredos, CORS e dependências |
+
+## 13. Roadmap por fases
+
+### Fase 0 — Fundação segura (1–2 dias)
+
+- Rotacionar chave Gemini e segredo JWT; criar `.env`; `git init`.
+- Renomear pacote/artefato para `br.com.maispapel.api` / `mais-papel-api`.
+- Adicionar Flyway, criar `V1__baseline.sql` e trocar `ddl-auto` para `validate`.
+- `@RestControllerAdvice` + `ProblemDetail`; exceções de domínio.
+- CORS, springdoc, Actuator e profiles `dev`/`prod`.
+- **Saída**: app sobe com migrations, Swagger acessível, `./mvnw verify` verde, nenhum segredo no repositório.
+
+### Fase 1 — Núcleo de catálogo e clientes (semana 1)
+
+- Escopo por dono (`owner_id`) em products/clients; queries e testes.
+- Produtos: paginação, busca, validação, 404 e testes de integração.
+- Clientes: CRUD + sincronização de compras + snapshot de nome/preço + validação condicional.
+- Seed de dados de demonstração.
+- **Saída**: CRUD completo, multi-tenant, sem N+1.
+
+### Fase 2 — Pipeline, dashboard e relatórios (semana 2)
+
+- `PATCH /status` com gating sequencial e optimistic locking.
+- Dashboard com agregações SQL (contagens, vendas, comissões, por método).
+- Relatórios por período, por método e CSV no servidor.
+- Testes de regra + integração.
+- **Saída**: paridade funcional com o legado, exceto anexos.
+
+### Fase 3 — Autenticação de produção (semana 3)
+
+- Refresh token `httpOnly` com rotação; access token curto.
+- Rate limit no login; headers de segurança; reset de senha (opcional).
+- Rodar `security-reviewer`; Dependabot.
+- **Saída**: nenhum achado alto de segurança.
+
+### Fase 4 — Frontend integrado (semana 4)
+
+- Cliente de API tipado (OpenAPI → TypeScript); remover Supabase SDK.
+- Fluxo de login JWT/refresh; estados de erro/loading.
+- Telas existentes consumindo a API.
+- **Saída**: fluxo completo no navegador contra a API local.
+
+### Fase 5 — Entrega e portfólio (semana 5)
+
+- Dockerfile multi-stage; compose de produção.
+- Neon Free + deploy do backend (Render/VPS) e do frontend (Vercel/Cloudflare Pages).
+- Backup `pg_dump` + teste de restore.
+- CI no GitHub Actions; README com diagrama, decisões, screenshots/GIF e demo.
+- Dados e conta de demonstração.
+- **Saída**: URL pública + README vendável.
+
+### Fase 6 — Diferenciais (opcional, só depois da v1)
+
+- Anexos (Cloudflare R2/Supabase Storage).
+- Parse de pedidos por IA com segurança (header, rate limit, validação).
+- Audit log e observabilidade (Micrometer/Actuator).
+
+## 14. Anti-goals (não fazer)
+
+- **Kafka, MongoDB e microsserviços**: não são justificados por um CRUD pequeno. Adicionam operação, falhas e custo sem melhorar o sinal para a vaga; entrevistadores percebem design movido a buzzword. Se quiser estudar, faça um laboratório separado.
+- **Angular agora**: dobraria o trabalho de frontend e atrasaria o portfólio; o React existente já está bom. Só considere depois da v1 e se as vagas-alvo pedirem.
+- **DDD tático completo, CQRS, event sourcing**: excesso para este domínio.
+- **Lombok `@Data` em entidades**: esconde comportamento; prefira explícito.
+- **H2 nos testes**: diverge do Postgres; use Testcontainers.
+- **Reescrever componentes shadcn/ui**: componha, não reescreva.
+- **Features fora da spec antes da paridade**: primeiro o que a cliente usa, depois extras.
+
+## 15. Decisões abertas
+
+- Migrar os dados reais da cliente ou começar com seed de demonstração? (Usuários do Supabase precisam ser recriados; exportar produtos/clientes/compras via `pg_dump`.)
+- Nome definitivo do pacote/artefato.
+- Anexos: Cloudflare R2, Supabase Storage ou disco local no VPS.
+- Refresh token em cookie vs. corpo da resposta.
+- Angular: sim/não e quando.
+- Manter o parse por IA no produto? Se sim, definir custo, limites e segurança.
+- Soft delete de clientes/produtos.
+
+## 16. Referências
+
+- Especificação funcional: `docs/legacy-feature-spec.md`
+- Decisão de stack e banco: `docs/stack-decision.md`
+- Legado: `../controle-papelaria/venda-facil-control/README.md` e `AGENTS.md` (resumo técnico confiável)
+- DIO (repositório separado): `../dio-agent/README.md` e `../dio-agent/skills/`
