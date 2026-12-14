@@ -45,6 +45,8 @@ Ainda é obrigatório:
 4. Nunca imprimir, logar, copiar para a resposta ou commitar valores de segredo.
 5. Inicializar o Git (`git init` na raiz do projeto) e garantir que `backend/.env` não seja versionado.
 
+Formato do `.env`: uma variável por linha, no formato `NOME=valor`, **sem `export`, sem aspas e sem linhas soltas** — o Spring o carrega como arquivo de properties.
+
 ## 3. Stack decidida
 
 | Camada | Decisão |
@@ -78,6 +80,9 @@ cd backend
 ./mvnw -Dtest=CommissionServiceTest test
 ./mvnw verify                     # build + testes (use antes de concluir qualquer tarefa)
 
+# Seed dev (criado ao subir com o perfil dev)
+# login: demo@maispapel.local / senha: demo12345
+
 # Frontend legado (v1, ainda em Supabase)
 cd ../controle-papelaria/venda-facil-control
 npm install
@@ -91,31 +96,29 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 ### Pronto
 
 - Projeto Spring Boot 4.1.1 / Java 21, Maven Wrapper, pacote `br.com.maispapel.api` e artefato `mais-papel-api`.
-- **Flyway** configurado com `V1__baseline.sql`; `ddl-auto=validate` em todos os perfis.
-- **Perfis** `dev` (default, Postgres local em 5433) e `prod` (variáveis obrigatórias, pool 5).
-- Domínio: `User`, `Product`, `Client`, `Purchase`, `Address` (`@Embeddable`), enums `Role` e `ShippingMethod`.
+- **Flyway** com V1–V4; `ddl-auto=validate` em todos os perfis.
+- **Perfis** `dev` (default, Postgres local em 5433, seed de demonstração) e `prod` (variáveis obrigatórias, pool 5).
+- Domínio: `User`, `Product`, `Client`, `Purchase`, `Address` (`@Embeddable`), enums `Role`, `ShippingMethod` e `BetelDeliveryDay`.
+- **Multi-tenant**: `Product` e `Client` pertencem a um `User` (`owner_id`); todas as consultas e mutações são filtradas pelo dono.
 - Autenticação JWT: `register`, `login`, BCrypt, `SecurityConfig` stateless, filtro JWT e 401/403 em `ProblemDetail`.
-- Produtos: CRUD com service, controller, `201 + Location` e testes unitários com Mockito.
-- Clientes: create/update/delete/list/get; sincronização de compras com `cascade = ALL` + `orphanRemoval`; `JOIN FETCH` na listagem e na busca por id.
+- Produtos: CRUD completo (create/update/delete/list/get), paginação (`page`, `size`), busca por nome, ordenação (`name`/`price`), `201 + Location` e testes unitários.
+- Clientes: create/update/delete/list/get; sincronização de compras com `cascade = ALL` + `orphanRemoval`; fetch join na listagem e por id; validação condicional por método de envio.
+- Compras: snapshot de `productName` e `unitPrice`; excluir produto mantém o histórico (`product_id` vira null).
+- Correios: endereço, frete e dimensões/peso do pacote persistidos e validados.
 - Comissão: `CommissionService` com 8% + testes unitários.
-- Tratamento global de erros: `@RestControllerAdvice` prioritário com `ProblemDetail` para 400 (campos), 404, 409, 422, 502 e 500, em pt-BR.
-- CORS restrito por `app.cors.allowed-origins`.
-- OpenAPI/Swagger (springdoc) em `/v3/api-docs` e `/swagger-ui/index.html`.
-- Actuator com `health` e `info`.
-- Teste de contexto com **Testcontainers** (Postgres 16) aplicando Flyway e validando o schema.
-- Integração opcional com Gemini, agora com chave no header `x-goog-api-key` e erros mapeados para 502.
-- `docker-compose.yml` com Postgres 16.
-- Repositório Git com o primeiro commit publicado no GitHub.
+- Tratamento global de erros: `ProblemDetail` para 400 (campos), 401, 403, 404, 405, 406, 409, 415, 422, 502 e 500, em pt-BR.
+- CORS, OpenAPI/Swagger, Actuator e perfis `dev`/`prod`.
+- Testcontainers: teste de contexto + integração (`PhaseOneApiIntegrationTest`) cobrindo IDOR, paginação/busca, regras Betel/Correios, sincronização de compras e snapshot.
+- Seed dev: `demo@maispapel.local` / `demo12345` (2 produtos e 1 cliente), desativável com `SEED_DEMO_DATA=false`.
+- Integração opcional com Gemini validada localmente (HTTP 200).
+- `docker-compose.yml` com Postgres 16; primeiro commit publicado no GitHub.
 
 ### Faltando
 
-- **Escopo por dono**: `Product` e `Client` ainda não pertencem a um `User`; os dados são globais. O legado era multi-tenant por `user_id`.
-- Paginação, busca e filtros.
 - Endpoints de dashboard, relatórios e CSV.
 - Regra de transição de status (hoje o `PUT` aceita qualquer combinação de flags).
-- Validação condicional por método de envio.
 - Refresh token, expiração curta e reset de senha.
-- Testes de controller (MockMvc) e de repositório além do teste de contexto.
+- Testes de repositório dedicados (`@DataJpaTest`); a cobertura atual é unitária + integração com MockMvc.
 - Frontend consumindo a API (hoje fala direto com Supabase).
 - Dockerfile, CI, deploy e backups.
 - README de portfólio.
@@ -123,9 +126,9 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 ### Dívidas e riscos conhecidos
 
 - Token JWT de 24h sem refresh; aceitável só temporariamente.
-- `Purchase.product` agora é `LAZY`; consultas novas precisam de fetch join para evitar N+1.
+- `Purchase.product` é `LAZY`; consultas novas precisam de fetch join para evitar N+1.
 - O `Client` ainda não tem `createdAt`, necessário para os relatórios por período (Fase 2).
-- `purchases.product_id` tem FK restritiva; excluir produto referenciado falhará até definirmos snapshot/soft delete (Fase 1).
+- Produtos excluídos deixam `productId` nulo nas compras históricas; o frontend deve usar o snapshot `productName`.
 - Aviso do Spring Security sobre `AuthenticationProvider` é intencional (configuração manual do `DaoAuthenticationProvider`).
 - `application.properties` tem defaults de desenvolvimento (JWT e senha local); produção exige `JWT_SECRET`, `DB_URL`, `DB_USER` e `DB_PASSWORD`.
 
@@ -135,6 +138,7 @@ Estrutura em camadas (manter até o projeto crescer; depois avaliar feature-firs
 
 ```text
 br.com.maispapel.api
+├── bootstrap/                # seed de demonstração (perfil dev)
 ├── config/                   # segurança, CORS, OpenAPI, beans
 ├── controller/               # HTTP fino; sem regra de negócio
 ├── dto/                      # records de request/response + validação
@@ -268,13 +272,14 @@ Skills e agentes disponíveis:
 - **Saída**: app sobe com migrations, Swagger acessível, `./mvnw verify` verde, nenhum segredo no repositório.
 - **Verificado**: 5 testes verdes; Flyway V1 aplicada no Testcontainers e no Postgres local; health, Swagger, CORS preflight e respostas 400/401/404/409 em `ProblemDetail`.
 
-### Fase 1 — Núcleo de catálogo e clientes (semana 1)
+### Fase 1 — Núcleo de catálogo e clientes (semana 1) — CONCLUÍDA em 2026-12-14
 
 - Escopo por dono (`owner_id`) em products/clients; queries e testes.
 - Produtos: paginação, busca, validação, 404 e testes de integração.
 - Clientes: CRUD + sincronização de compras + snapshot de nome/preço + validação condicional.
 - Seed de dados de demonstração.
 - **Saída**: CRUD completo, multi-tenant, sem N+1.
+- **Verificado**: 8 testes verdes; Flyway V2–V4 aplicadas; seed dev; IDOR, paginação/busca, validações Betel/Correios, sincronização de compras e snapshot cobertos por `PhaseOneApiIntegrationTest`.
 
 ### Fase 2 — Pipeline, dashboard e relatórios (semana 2)
 

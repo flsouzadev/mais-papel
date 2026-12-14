@@ -18,6 +18,10 @@ public class Product  {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal price;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private User owner;
+
     // Construtor vazio obrigatório para o JPA
     public Product() {
     }
@@ -35,4 +39,7 @@ public class Product  {
     
     public BigDecimal getPrice() { return price; }
     public void setPrice(BigDecimal price) { this.price = price; }
+
+    public User getOwner() { return owner; }
+    public void setOwner(User owner) { this.owner = owner; }
 }

@@ -11,7 +11,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * Teste de contexto com Postgres real via Testcontainers.
  * O Flyway aplica as migrations no container e o Hibernate valida o schema.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.seed-demo-data=false")
 @Testcontainers
 class MaisPapelApplicationTests {
 

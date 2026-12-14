@@ -1,7 +1,10 @@
 package br.com.maispapel.api.dto;
 
 import br.com.maispapel.api.domain.Client;
+import br.com.maispapel.api.domain.Purchase;
+import br.com.maispapel.api.domain.enums.BetelDeliveryDay;
 import br.com.maispapel.api.domain.enums.ShippingMethod;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,8 +17,12 @@ public record ClientResponseDTO(
     ShippingMethod shippingMethod,
     AddressDTO address,
     BigDecimal shippingCost,
-    String deliveryDay,
+    BetelDeliveryDay deliveryDay,
     LocalDate deliveryDate,
+    BigDecimal packageHeight,
+    BigDecimal packageLength,
+    BigDecimal packageWidth,
+    BigDecimal packageWeight,
     boolean paymentReceived,
     boolean productReady,
     boolean labelGenerated,
@@ -23,35 +30,51 @@ public record ClientResponseDTO(
     boolean trackingFinalized,
     List<PurchaseDetailDTO> purchases
 ) {
-    public record PurchaseDetailDTO(UUID purchaseId, UUID productId, String productName, BigDecimal unitPrice, Integer quantity, String observations) {}
+    public record PurchaseDetailDTO(
+        UUID purchaseId,
+        UUID productId,
+        String productName,
+        BigDecimal unitPrice,
+        Integer quantity,
+        String observations
+    ) {}
 
     public static ClientResponseDTO fromEntity(Client client) {
         var purchaseDTOs = client.getPurchases().stream()
-            .map(p -> new PurchaseDetailDTO(
-                p.getId(),
-                p.getProduct().getId(),
-                p.getProduct().getName(),
-                p.getUnitPrice(),
-                p.getQuantity(),
-                p.getObservations()
-            ))
-            .toList();
+                .map(ClientResponseDTO::toPurchaseDTO)
+                .toList();
 
         return new ClientResponseDTO(
-            client.getId(),
-            client.getName(),
-            client.getPhone(),
-            client.getShippingMethod(),
-            AddressDTO.fromEntity(client.getAddress()),
-            client.getShippingCost(),
-            client.getDeliveryDay(),
-            client.getDeliveryDate(),
-            client.isPaymentReceived(),
-            client.isProductReady(),
-            client.isLabelGenerated(),
-            client.isProductPosted(),
-            client.isTrackingFinalized(),
-            purchaseDTOs
+                client.getId(),
+                client.getName(),
+                client.getPhone(),
+                client.getShippingMethod(),
+                AddressDTO.fromEntity(client.getAddress()),
+                client.getShippingCost(),
+                client.getDeliveryDay(),
+                client.getDeliveryDate(),
+                client.getPackageHeight(),
+                client.getPackageLength(),
+                client.getPackageWidth(),
+                client.getPackageWeight(),
+                client.isPaymentReceived(),
+                client.isProductReady(),
+                client.isLabelGenerated(),
+                client.isProductPosted(),
+                client.isTrackingFinalized(),
+                purchaseDTOs
+        );
+    }
+
+    private static PurchaseDetailDTO toPurchaseDTO(Purchase purchase) {
+        UUID productId = purchase.getProduct() != null ? purchase.getProduct().getId() : null;
+        return new PurchaseDetailDTO(
+                purchase.getId(),
+                productId,
+                purchase.getProductName(),
+                purchase.getUnitPrice(),
+                purchase.getQuantity(),
+                purchase.getObservations()
         );
     }
 }

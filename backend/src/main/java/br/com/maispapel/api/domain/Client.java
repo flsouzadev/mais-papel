@@ -1,5 +1,6 @@
 package br.com.maispapel.api.domain;
 
+import br.com.maispapel.api.domain.enums.BetelDeliveryDay;
 import br.com.maispapel.api.domain.enums.ShippingMethod;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -26,6 +27,10 @@ public class Client {
     @Column(name = "shipping_method", nullable = false)
     private ShippingMethod shippingMethod;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private User owner;
+
     @Embedded
     private Address address;
 
@@ -33,11 +38,24 @@ public class Client {
     @Column(name = "shipping_cost", precision = 12, scale = 2)
     private BigDecimal shippingCost;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "delivery_day")
-    private String deliveryDay;
+    private BetelDeliveryDay deliveryDay;
 
     @Column(name = "delivery_date")
     private LocalDate deliveryDate;
+
+    @Column(name = "package_height", precision = 12, scale = 2)
+    private BigDecimal packageHeight;
+
+    @Column(name = "package_length", precision = 12, scale = 2)
+    private BigDecimal packageLength;
+
+    @Column(name = "package_width", precision = 12, scale = 2)
+    private BigDecimal packageWidth;
+
+    @Column(name = "package_weight", precision = 12, scale = 2)
+    private BigDecimal packageWeight;
 
     // Pipeline de status de 5 etapas
     @Column(name = "payment_received", nullable = false)
@@ -83,17 +101,32 @@ public class Client {
     public ShippingMethod getShippingMethod() { return shippingMethod; }
     public void setShippingMethod(ShippingMethod shippingMethod) { this.shippingMethod = shippingMethod; }
 
+    public User getOwner() { return owner; }
+    public void setOwner(User owner) { this.owner = owner; }
+
     public Address getAddress() { return address; }
     public void setAddress(Address address) { this.address = address; }
 
     public BigDecimal getShippingCost() { return shippingCost; }
     public void setShippingCost(BigDecimal shippingCost) { this.shippingCost = shippingCost; }
 
-    public String getDeliveryDay() { return deliveryDay; }
-    public void setDeliveryDay(String deliveryDay) { this.deliveryDay = deliveryDay; }
+    public BetelDeliveryDay getDeliveryDay() { return deliveryDay; }
+    public void setDeliveryDay(BetelDeliveryDay deliveryDay) { this.deliveryDay = deliveryDay; }
 
     public LocalDate getDeliveryDate() { return deliveryDate; }
     public void setDeliveryDate(LocalDate deliveryDate) { this.deliveryDate = deliveryDate; }
+
+    public BigDecimal getPackageHeight() { return packageHeight; }
+    public void setPackageHeight(BigDecimal packageHeight) { this.packageHeight = packageHeight; }
+
+    public BigDecimal getPackageLength() { return packageLength; }
+    public void setPackageLength(BigDecimal packageLength) { this.packageLength = packageLength; }
+
+    public BigDecimal getPackageWidth() { return packageWidth; }
+    public void setPackageWidth(BigDecimal packageWidth) { this.packageWidth = packageWidth; }
+
+    public BigDecimal getPackageWeight() { return packageWeight; }
+    public void setPackageWeight(BigDecimal packageWeight) { this.packageWeight = packageWeight; }
 
     public boolean isPaymentReceived() { return paymentReceived; }
     public void setPaymentReceived(boolean paymentReceived) { this.paymentReceived = paymentReceived; }

@@ -11,9 +11,23 @@ import java.util.UUID;
 
 public interface ClientRepository extends JpaRepository<Client, UUID> {
 
-    @Query("SELECT DISTINCT c FROM Client c LEFT JOIN FETCH c.purchases p LEFT JOIN FETCH p.product")
-    List<Client> findAllWithPurchasesAndProducts();
+    @Query("""
+            SELECT DISTINCT c
+            FROM Client c
+            LEFT JOIN FETCH c.purchases p
+            LEFT JOIN FETCH p.product
+            WHERE c.owner.id = :ownerId
+            """)
+    List<Client> findAllByOwnerIdWithPurchases(@Param("ownerId") UUID ownerId);
 
-    @Query("SELECT c FROM Client c LEFT JOIN FETCH c.purchases p LEFT JOIN FETCH p.product WHERE c.id = :id")
-    Optional<Client> findByIdWithPurchasesAndProducts(@Param("id") UUID id);
+    @Query("""
+            SELECT DISTINCT c
+            FROM Client c
+            LEFT JOIN FETCH c.purchases p
+            LEFT JOIN FETCH p.product
+            WHERE c.id = :id AND c.owner.id = :ownerId
+            """)
+    Optional<Client> findByIdAndOwnerIdWithPurchases(@Param("id") UUID id, @Param("ownerId") UUID ownerId);
+
+    boolean existsByIdAndOwnerId(UUID id, UUID ownerId);
 }

@@ -79,6 +79,10 @@ public class OrderAiService {
                   "shippingCost": 0.00,
                   "deliveryDay": null,
                   "deliveryDate": null,
+                  "packageHeight": null,
+                  "packageLength": null,
+                  "packageWidth": null,
+                  "packageWeight": null,
                   "paymentReceived": false,
                   "productReady": false,
                   "labelGenerated": false,
@@ -105,8 +109,9 @@ public class OrderAiService {
 
                 Regras estritas:
                 1. 'shippingMethod' deve ser EXATAMENTE 'CORREIOS', 'BETEL' ou 'TATUI'. Se não especificado, use 'CORREIOS'.
-                2. Não inclua Markdown, backticks (```json) ou texto antes/depois. Apenas o JSON puro.
-                3. Se algum campo de endereço não for mencionado, retorne null.
+                2. 'deliveryDay' deve ser 'MONDAY', 'TUESDAY' ou 'WEDNESDAY' quando o método for BETEL; caso contrário, null.
+                3. Não inclua Markdown, backticks (```json) ou texto antes/depois. Apenas o JSON puro.
+                4. Se algum campo de endereço não for mencionado, retorne null.
 
                 Texto do pedido:
                 "%s"
