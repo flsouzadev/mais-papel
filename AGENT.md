@@ -74,7 +74,7 @@ docker compose up -d
 # Backend
 cd backend
 ./mvnw spring-boot:run            # http://localhost:8081
-./mvnw test                       # testes
+./mvnw test                       # testes (Testcontainers exige Docker ativo)
 ./mvnw -Dtest=CommissionServiceTest test
 ./mvnw verify                     # build + testes (use antes de concluir qualquer tarefa)
 
@@ -84,57 +84,57 @@ npm install
 npm run dev                       # http://localhost:8080
 ```
 
-Depois da Fase 0: Swagger em `/swagger-ui.html` e health em `/actuator/health`.
+API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e health em `/actuator/health`.
 
-## 5. Estado atual verificado (2026-12-09)
+## 5. Estado atual verificado (2026-12-14)
 
 ### Pronto
 
-- Projeto Spring Boot 4.1.1 / Java 21, Maven Wrapper, dependências de segurança e JPA.
+- Projeto Spring Boot 4.1.1 / Java 21, Maven Wrapper, pacote `br.com.maispapel.api` e artefato `mais-papel-api`.
+- **Flyway** configurado com `V1__baseline.sql`; `ddl-auto=validate` em todos os perfis.
+- **Perfis** `dev` (default, Postgres local em 5433) e `prod` (variáveis obrigatórias, pool 5).
 - Domínio: `User`, `Product`, `Client`, `Purchase`, `Address` (`@Embeddable`), enums `Role` e `ShippingMethod`.
-- Autenticação JWT: `register`, `login`, BCrypt, `SecurityConfig` stateless, filtro JWT.
-- Produtos: CRUD com service, controller e testes unitários com Mockito.
-- Clientes: create/update/delete/list/get; sincronização de compras com `cascade = ALL` + `orphanRemoval`; `JOIN FETCH` na listagem.
+- Autenticação JWT: `register`, `login`, BCrypt, `SecurityConfig` stateless, filtro JWT e 401/403 em `ProblemDetail`.
+- Produtos: CRUD com service, controller, `201 + Location` e testes unitários com Mockito.
+- Clientes: create/update/delete/list/get; sincronização de compras com `cascade = ALL` + `orphanRemoval`; `JOIN FETCH` na listagem e na busca por id.
 - Comissão: `CommissionService` com 8% + testes unitários.
-- Integração opcional com Gemini para interpretar pedido em texto (`OrderAiController`).
+- Tratamento global de erros: `@RestControllerAdvice` prioritário com `ProblemDetail` para 400 (campos), 404, 409, 422, 502 e 500, em pt-BR.
+- CORS restrito por `app.cors.allowed-origins`.
+- OpenAPI/Swagger (springdoc) em `/v3/api-docs` e `/swagger-ui/index.html`.
+- Actuator com `health` e `info`.
+- Teste de contexto com **Testcontainers** (Postgres 16) aplicando Flyway e validando o schema.
+- Integração opcional com Gemini, agora com chave no header `x-goog-api-key` e erros mapeados para 502.
 - `docker-compose.yml` com Postgres 16.
+- Repositório Git com o primeiro commit publicado no GitHub.
 
 ### Faltando
 
-- Flyway; hoje o schema é gerado com `ddl-auto=update`.
 - **Escopo por dono**: `Product` e `Client` ainda não pertencem a um `User`; os dados são globais. O legado era multi-tenant por `user_id`.
-- Handler global de erros com `ProblemDetail` e exceções específicas.
-- CORS para o frontend.
-- OpenAPI/Swagger e Actuator.
 - Paginação, busca e filtros.
 - Endpoints de dashboard, relatórios e CSV.
 - Regra de transição de status (hoje o `PUT` aceita qualquer combinação de flags).
 - Validação condicional por método de envio.
 - Refresh token, expiração curta e reset de senha.
-- Testes de integração (Testcontainers) e de controller (MockMvc).
+- Testes de controller (MockMvc) e de repositório além do teste de contexto.
 - Frontend consumindo a API (hoje fala direto com Supabase).
 - Dockerfile, CI, deploy e backups.
 - README de portfólio.
 
 ### Dívidas e riscos conhecidos
 
-- `ClientService.findById` usa `findById` padrão e pode gerar N+1/lazy loading; usar fetch join.
-- `RuntimeException` genérica em serviços e controllers; trocar por exceções de domínio + `@RestControllerAdvice`.
-- Pacote/artefato ainda são `com.example.demo` / `demo`; renomear na Fase 0.
 - Token JWT de 24h sem refresh; aceitável só temporariamente.
-- `Purchase.product` está `EAGER`; trocar para `LAZY` + fetch join.
-- `JwtService` tem overload duplicado de `extractClaim`.
-- A chave Gemini é enviada na query string (`?key=`), o que aparece em logs; usar header `x-goog-api-key`.
-- `OrderAiController` usa nome de campo `OrderAiService` (maiúsculo) — corrigir ao mexer na classe.
-- `DemoApplicationTests` é `@SpringBootTest` e pode exigir banco no ar.
-- Não há repositório Git inicializado; para portfólio, histórico de commits pequenos importa.
+- `Purchase.product` agora é `LAZY`; consultas novas precisam de fetch join para evitar N+1.
+- O `Client` ainda não tem `createdAt`, necessário para os relatórios por período (Fase 2).
+- `purchases.product_id` tem FK restritiva; excluir produto referenciado falhará até definirmos snapshot/soft delete (Fase 1).
+- Aviso do Spring Security sobre `AuthenticationProvider` é intencional (configuração manual do `DaoAuthenticationProvider`).
+- `application.properties` tem defaults de desenvolvimento (JWT e senha local); produção exige `JWT_SECRET`, `DB_URL`, `DB_USER` e `DB_PASSWORD`.
 
 ## 6. Arquitetura e convenções de código
 
 Estrutura em camadas (manter até o projeto crescer; depois avaliar feature-first):
 
 ```text
-com.example.demo              # renomear para br.com.maispapel.api na Fase 0
+br.com.maispapel.api
 ├── config/                   # segurança, CORS, OpenAPI, beans
 ├── controller/               # HTTP fino; sem regra de negócio
 ├── dto/                      # records de request/response + validação
@@ -258,7 +258,7 @@ Skills e agentes disponíveis:
 
 ## 13. Roadmap por fases
 
-### Fase 0 — Fundação segura (1–2 dias)
+### Fase 0 — Fundação segura (1–2 dias) — CONCLUÍDA em 2026-12-14
 
 - Rotacionar chave Gemini e segredo JWT; criar `.env`; `git init`.
 - Renomear pacote/artefato para `br.com.maispapel.api` / `mais-papel-api`.
@@ -266,6 +266,7 @@ Skills e agentes disponíveis:
 - `@RestControllerAdvice` + `ProblemDetail`; exceções de domínio.
 - CORS, springdoc, Actuator e profiles `dev`/`prod`.
 - **Saída**: app sobe com migrations, Swagger acessível, `./mvnw verify` verde, nenhum segredo no repositório.
+- **Verificado**: 5 testes verdes; Flyway V1 aplicada no Testcontainers e no Postgres local; health, Swagger, CORS preflight e respostas 400/401/404/409 em `ProblemDetail`.
 
 ### Fase 1 — Núcleo de catálogo e clientes (semana 1)
 
