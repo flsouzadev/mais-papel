@@ -3,7 +3,10 @@ package br.com.maispapel.api.domain;
 import br.com.maispapel.api.domain.enums.BetelDeliveryDay;
 import br.com.maispapel.api.domain.enums.ShippingMethod;
 import jakarta.persistence.*;
+import org.hibernate.annotations.CreationTimestamp;
+
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +19,14 @@ public class Client {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
     @Column(nullable = false)
     private String name;
@@ -91,6 +102,9 @@ public class Client {
     // Getters e Setters
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+
+    public Instant getCreatedAt() { return createdAt; }
+    public Long getVersion() { return version; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

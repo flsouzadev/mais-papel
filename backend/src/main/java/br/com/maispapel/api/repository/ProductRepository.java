@@ -10,6 +10,8 @@ import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
+    long countByOwnerId(UUID ownerId);
+
     Page<Product> findAllByOwnerId(UUID ownerId, Pageable pageable);
 
     Page<Product> findByNameContainingIgnoreCaseAndOwnerId(String name, UUID ownerId, Pageable pageable);

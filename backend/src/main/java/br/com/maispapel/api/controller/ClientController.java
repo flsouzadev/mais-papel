@@ -3,6 +3,7 @@ package br.com.maispapel.api.controller;
 import br.com.maispapel.api.domain.User;
 import br.com.maispapel.api.dto.ClientRequestDTO;
 import br.com.maispapel.api.dto.ClientResponseDTO;
+import br.com.maispapel.api.dto.ClientStatusUpdateDTO;
 import br.com.maispapel.api.service.ClientService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -11,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -51,6 +53,13 @@ public class ClientController {
                                                     @RequestBody @Valid ClientRequestDTO dto,
                                                     @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(clientService.update(id, dto, currentUser.getId()));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ClientResponseDTO> updateStatus(@PathVariable UUID id,
+                                                          @RequestBody @Valid ClientStatusUpdateDTO dto,
+                                                          @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(clientService.updateStatus(id, dto, currentUser.getId()));
     }
 
     @GetMapping

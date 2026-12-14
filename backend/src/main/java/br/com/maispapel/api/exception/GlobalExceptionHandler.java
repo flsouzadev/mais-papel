@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -209,6 +210,16 @@ public class GlobalExceptionHandler {
                 HttpStatus.FORBIDDEN,
                 "Acesso negado",
                 "Você não tem permissão para acessar este recurso",
+                request
+        );
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail handleOptimisticLock(OptimisticLockingFailureException ex, HttpServletRequest request) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "Conflito de atualização",
+                "O registro foi atualizado por outra pessoa. Recarregue e tente novamente.",
                 request
         );
     }

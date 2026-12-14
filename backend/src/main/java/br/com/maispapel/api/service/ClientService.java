@@ -7,8 +7,10 @@ import br.com.maispapel.api.domain.User;
 import br.com.maispapel.api.dto.AddressDTO;
 import br.com.maispapel.api.dto.ClientRequestDTO;
 import br.com.maispapel.api.dto.ClientResponseDTO;
+import br.com.maispapel.api.dto.ClientStatusUpdateDTO;
 import br.com.maispapel.api.dto.PurchaseItemDTO;
 import br.com.maispapel.api.exception.BusinessRuleException;
+import br.com.maispapel.api.exception.ConflictException;
 import br.com.maispapel.api.exception.ResourceNotFoundException;
 import br.com.maispapel.api.repository.ClientRepository;
 import br.com.maispapel.api.repository.ProductRepository;
@@ -38,6 +40,13 @@ public class ClientService {
     @Transactional
     public ClientResponseDTO create(ClientRequestDTO dto, UUID ownerId) {
         validateShippingDetails(dto);
+        validateStatusPipeline(
+                dto.paymentReceived(),
+                dto.productReady(),
+                dto.labelGenerated(),
+                dto.productPosted(),
+                dto.trackingFinalized()
+        );
         User owner = getUser(ownerId);
 
         Client client = new Client();
@@ -45,12 +54,19 @@ public class ClientService {
         mapDtoToEntity(dto, client);
         replacePurchases(client, dto.purchases(), ownerId);
 
-        return ClientResponseDTO.fromEntity(clientRepository.save(client));
+        return ClientResponseDTO.fromEntity(clientRepository.saveAndFlush(client));
     }
 
     @Transactional
     public ClientResponseDTO update(UUID id, ClientRequestDTO dto, UUID ownerId) {
         validateShippingDetails(dto);
+        validateStatusPipeline(
+                dto.paymentReceived(),
+                dto.productReady(),
+                dto.labelGenerated(),
+                dto.productPosted(),
+                dto.trackingFinalized()
+        );
 
         Client client = clientRepository.findByIdAndOwnerIdWithPurchases(id, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente não encontrado"));
@@ -59,7 +75,34 @@ public class ClientService {
         client.getPurchases().clear();
         replacePurchases(client, dto.purchases(), ownerId);
 
-        return ClientResponseDTO.fromEntity(clientRepository.save(client));
+        return ClientResponseDTO.fromEntity(clientRepository.saveAndFlush(client));
+    }
+
+    @Transactional
+    public ClientResponseDTO updateStatus(UUID id, ClientStatusUpdateDTO dto, UUID ownerId) {
+        Client client = clientRepository.findByIdAndOwnerIdWithPurchases(id, ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cliente não encontrado"));
+
+        if (dto.version() == null || !dto.version().equals(client.getVersion())) {
+            throw new ConflictException(
+                    "O cliente foi atualizado por outra pessoa. Recarregue e tente novamente.");
+        }
+
+        validateStatusPipeline(
+                dto.paymentReceived(),
+                dto.productReady(),
+                dto.labelGenerated(),
+                dto.productPosted(),
+                dto.trackingFinalized()
+        );
+
+        client.setPaymentReceived(dto.paymentReceived());
+        client.setProductReady(dto.productReady());
+        client.setLabelGenerated(dto.labelGenerated());
+        client.setProductPosted(dto.productPosted());
+        client.setTrackingFinalized(dto.trackingFinalized());
+
+        return ClientResponseDTO.fromEntity(clientRepository.saveAndFlush(client));
     }
 
     @Transactional(readOnly = true)
@@ -156,6 +199,18 @@ public class ClientService {
             }
             case TATUI -> {
                 // Retirada não exige dados de envio.
+            }
+        }
+    }
+
+    private void validateStatusPipeline(boolean... flags) {
+        boolean pendingSeen = false;
+        for (boolean flag : flags) {
+            if (pendingSeen && flag) {
+                throw new BusinessRuleException("As etapas devem ser concluídas em ordem");
+            }
+            if (!flag) {
+                pendingSeen = true;
             }
         }
     }

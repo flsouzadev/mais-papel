@@ -109,14 +109,17 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 - Tratamento global de erros: `ProblemDetail` para 400 (campos), 401, 403, 404, 405, 406, 409, 415, 422, 502 e 500, em pt-BR.
 - CORS, OpenAPI/Swagger, Actuator e perfis `dev`/`prod`.
 - Testcontainers: teste de contexto + integração (`PhaseOneApiIntegrationTest`) cobrindo IDOR, paginação/busca, regras Betel/Correios, sincronização de compras e snapshot.
+- Status: `PATCH /clients/{id}/status` com pipeline sequencial, versão obrigatória (`@Version`) e **409** em conflito.
+- `createdAt` e `version` do cliente expostos na API.
+- Dashboard agregado por SQL (produtos, clientes, finalizados, vendas, comissões e por método).
+- Relatórios JSON por período e **CSV no servidor**, com a comissão de 8% centralizada no `CommissionService`.
+- `PhaseTwoApiIntegrationTest` cobrindo gating/versão do status, dashboard multi-tenant e relatório/CSV.
 - Seed dev: `demo@maispapel.local` / `demo12345` (2 produtos e 1 cliente), desativável com `SEED_DEMO_DATA=false`.
 - Integração opcional com Gemini validada localmente (HTTP 200).
 - `docker-compose.yml` com Postgres 16; primeiro commit publicado no GitHub.
 
 ### Faltando
 
-- Endpoints de dashboard, relatórios e CSV.
-- Regra de transição de status (hoje o `PUT` aceita qualquer combinação de flags).
 - Refresh token, expiração curta e reset de senha.
 - Testes de repositório dedicados (`@DataJpaTest`); a cobertura atual é unitária + integração com MockMvc.
 - Frontend consumindo a API (hoje fala direto com Supabase).
@@ -127,8 +130,8 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 
 - Token JWT de 24h sem refresh; aceitável só temporariamente.
 - `Purchase.product` é `LAZY`; consultas novas precisam de fetch join para evitar N+1.
-- O `Client` ainda não tem `createdAt`, necessário para os relatórios por período (Fase 2).
 - Produtos excluídos deixam `productId` nulo nas compras históricas; o frontend deve usar o snapshot `productName`.
+- O pipeline de status é validado no create/update/PATCH (prefixo de etapas); o legado permitia combinações livres.
 - Aviso do Spring Security sobre `AuthenticationProvider` é intencional (configuração manual do `DaoAuthenticationProvider`).
 - `application.properties` tem defaults de desenvolvimento (JWT e senha local); produção exige `JWT_SECRET`, `DB_URL`, `DB_USER` e `DB_PASSWORD`.
 
@@ -281,13 +284,14 @@ Skills e agentes disponíveis:
 - **Saída**: CRUD completo, multi-tenant, sem N+1.
 - **Verificado**: 8 testes verdes; Flyway V2–V4 aplicadas; seed dev; IDOR, paginação/busca, validações Betel/Correios, sincronização de compras e snapshot cobertos por `PhaseOneApiIntegrationTest`.
 
-### Fase 2 — Pipeline, dashboard e relatórios (semana 2)
+### Fase 2 — Pipeline, dashboard e relatórios (semana 2) — CONCLUÍDA em 2026-12-14
 
 - `PATCH /status` com gating sequencial e optimistic locking.
 - Dashboard com agregações SQL (contagens, vendas, comissões, por método).
 - Relatórios por período, por método e CSV no servidor.
 - Testes de regra + integração.
 - **Saída**: paridade funcional com o legado, exceto anexos.
+- **Verificado**: 11 testes verdes; V5 aplicada; dashboard, relatório/CSV, gating de status e 409 de versão cobertos por `PhaseTwoApiIntegrationTest`; validação local com o seed demo.
 
 ### Fase 3 — Autenticação de produção (semana 3)
 

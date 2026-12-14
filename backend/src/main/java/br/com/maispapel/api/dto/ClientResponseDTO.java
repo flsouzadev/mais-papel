@@ -6,12 +6,15 @@ import br.com.maispapel.api.domain.enums.BetelDeliveryDay;
 import br.com.maispapel.api.domain.enums.ShippingMethod;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 public record ClientResponseDTO(
     UUID id,
+    Instant createdAt,
+    Long version,
     String name,
     String phone,
     ShippingMethod shippingMethod,
@@ -46,6 +49,8 @@ public record ClientResponseDTO(
 
         return new ClientResponseDTO(
                 client.getId(),
+                client.getCreatedAt(),
+                client.getVersion(),
                 client.getName(),
                 client.getPhone(),
                 client.getShippingMethod(),

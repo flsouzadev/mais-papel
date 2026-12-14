@@ -1,8 +1,20 @@
 package br.com.maispapel.api.domain.enums;
 
-// Enumeração para os métodos de envio disponíveis
+/**
+ * Métodos de envio do legado, com rótulos em pt-BR para exibição/CSV.
+ */
 public enum ShippingMethod {
-    BETEL,
-    CORREIOS,
-    TATUI
+    BETEL("Betel"),
+    CORREIOS("Correios"),
+    TATUI("Retirada Tatuí");
+
+    private final String label;
+
+    ShippingMethod(String label) {
+        this.label = label;
+    }
+
+    public String getLabel() {
+        return label;
+    }
 }
