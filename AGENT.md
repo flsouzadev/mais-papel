@@ -96,11 +96,15 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 ### Pronto
 
 - Projeto Spring Boot 4.1.1 / Java 21, Maven Wrapper, pacote `br.com.maispapel.api` e artefato `mais-papel-api`.
-- **Flyway** com V1–V4; `ddl-auto=validate` em todos os perfis.
+- **Flyway** com V1–V6; `ddl-auto=validate` em todos os perfis.
 - **Perfis** `dev` (default, Postgres local em 5433, seed de demonstração) e `prod` (variáveis obrigatórias, pool 5).
 - Domínio: `User`, `Product`, `Client`, `Purchase`, `Address` (`@Embeddable`), enums `Role`, `ShippingMethod` e `BetelDeliveryDay`.
 - **Multi-tenant**: `Product` e `Client` pertencem a um `User` (`owner_id`); todas as consultas e mutações são filtradas pelo dono.
 - Autenticação JWT: `register`, `login`, BCrypt, `SecurityConfig` stateless, filtro JWT e 401/403 em `ProblemDetail`.
+- Sessão: access token de **15 min** + refresh token opaco (hash SHA-256 no banco) em cookie `httpOnly`, com rotação, detecção de reuso (revoga sessões), logout e `/auth/me`.
+- Rate limit por IP (login 10/min, registro 5/min, refresh 30/min, IA 10/min) com 429 `ProblemDetail` + `Retry-After`.
+- Headers de segurança, CORS com credenciais e origens explícitas; Swagger desabilitado em produção; Dependabot configurado.
+- `PhaseThreeApiIntegrationTest` + `RateLimitServiceTest`; 16 testes verdes.
 - Produtos: CRUD completo (create/update/delete/list/get), paginação (`page`, `size`), busca por nome, ordenação (`name`/`price`), `201 + Location` e testes unitários.
 - Clientes: create/update/delete/list/get; sincronização de compras com `cascade = ALL` + `orphanRemoval`; fetch join na listagem e por id; validação condicional por método de envio.
 - Compras: snapshot de `productName` e `unitPrice`; excluir produto mantém o histórico (`product_id` vira null).
@@ -120,7 +124,7 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 
 ### Faltando
 
-- Refresh token, expiração curta e reset de senha.
+- Reset de senha (requer SMTP; opcional — Fase 6).
 - Testes de repositório dedicados (`@DataJpaTest`); a cobertura atual é unitária + integração com MockMvc.
 - Frontend consumindo a API (hoje fala direto com Supabase).
 - Dockerfile, CI, deploy e backups.
@@ -128,7 +132,10 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 
 ### Dívidas e riscos conhecidos
 
-- Token JWT de 24h sem refresh; aceitável só temporariamente.
+- Rate limit é em memória (instância única); para escalar, usar Redis/Bucket4j.
+- CSRF: API stateless com Bearer; refresh/logout exigem `X-Requested-With` + SameSite + CORS allowlist. Em prod, `SameSite=None` exige HTTPS.
+- Access token deve ficar em memória no frontend (não `localStorage`); refresh token é `httpOnly`.
+- `server.forward-headers-strategy=framework` confia em `X-Forwarded-For`; manter atrás de proxy confiável.
 - `Purchase.product` é `LAZY`; consultas novas precisam de fetch join para evitar N+1.
 - Produtos excluídos deixam `productId` nulo nas compras históricas; o frontend deve usar o snapshot `productName`.
 - O pipeline de status é validado no create/update/PATCH (prefixo de etapas); o legado permitia combinações livres.
@@ -195,7 +202,7 @@ Regras:
 ## 9. API
 
 - Prefixo recomendado: `/api/v1` (mudar antes da integração do frontend).
-- Auth: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`; depois `/refresh` e `/me`.
+- Auth: `POST /api/v1/auth/register`, `/login`, `/refresh` (cookie httpOnly + `X-Requested-With`), `/logout` e `GET /me`.
 - Produtos: `GET/POST /api/v1/products`, `GET/PUT/DELETE /api/v1/products/{id}` com paginação.
 - Clientes: `GET/POST /api/v1/clients`, `GET/PUT/DELETE /api/v1/clients/{id}`, `PATCH /api/v1/clients/{id}/status`.
 - Dashboard: `GET /api/v1/dashboard/summary`.
@@ -293,12 +300,13 @@ Skills e agentes disponíveis:
 - **Saída**: paridade funcional com o legado, exceto anexos.
 - **Verificado**: 11 testes verdes; V5 aplicada; dashboard, relatório/CSV, gating de status e 409 de versão cobertos por `PhaseTwoApiIntegrationTest`; validação local com o seed demo.
 
-### Fase 3 — Autenticação de produção (semana 3)
+### Fase 3 — Autenticação de produção (semana 3) — CONCLUÍDA em 2026-12-14
 
 - Refresh token `httpOnly` com rotação; access token curto.
 - Rate limit no login; headers de segurança; reset de senha (opcional).
 - Rodar `security-reviewer`; Dependabot.
 - **Saída**: nenhum achado alto de segurança.
+- **Verificado**: 16 testes verdes; V6 aplicada; revisão em `docs/security-review.md` sem achados críticos/altos; validação local de cookie, rotação, reuso, logout, headers, CORS com credenciais e 429.
 
 ### Fase 4 — Frontend integrado (semana 4)
 
@@ -337,7 +345,6 @@ Skills e agentes disponíveis:
 - Migrar os dados reais da cliente ou começar com seed de demonstração? (Usuários do Supabase precisam ser recriados; exportar produtos/clientes/compras via `pg_dump`.)
 - Nome definitivo do pacote/artefato.
 - Anexos: Cloudflare R2, Supabase Storage ou disco local no VPS.
-- Refresh token em cookie vs. corpo da resposta.
 - Angular: sim/não e quando.
 - Manter o parse por IA no produto? Se sim, definir custo, limites e segurança.
 - Soft delete de clientes/produtos.
@@ -346,5 +353,6 @@ Skills e agentes disponíveis:
 
 - Especificação funcional: `docs/legacy-feature-spec.md`
 - Decisão de stack e banco: `docs/stack-decision.md`
+- Revisão de segurança: `docs/security-review.md`
 - Legado: `../controle-papelaria/venda-facil-control/README.md` e `AGENTS.md` (resumo técnico confiável)
 - DIO (repositório separado): `../dio-agent/README.md` e `../dio-agent/skills/`

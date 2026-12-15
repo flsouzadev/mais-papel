@@ -65,6 +65,11 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_GATEWAY, "Serviço externo indisponível", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    ProblemDetail handleInvalidRefreshToken(InvalidRefreshTokenException ex, HttpServletRequest request) {
+        return problem(HttpStatus.UNAUTHORIZED, "Não autenticado", ex.getMessage(), request);
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
         return problem(HttpStatus.UNAUTHORIZED, "Não autenticado", "Credenciais inválidas", request);

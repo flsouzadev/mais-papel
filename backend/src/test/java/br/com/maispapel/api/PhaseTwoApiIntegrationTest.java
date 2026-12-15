@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.seed-demo-data=false")
+@SpringBootTest(properties = {"app.seed-demo-data=false", "app.rate-limit.enabled=false"})
 @AutoConfigureMockMvc
 @Testcontainers
 class PhaseTwoApiIntegrationTest {

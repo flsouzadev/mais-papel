@@ -11,7 +11,6 @@ public class RestClientConfig {
 
     @Bean
     public RestClient restClient() {
-        // Cria a instância do RestClient diretamente, sem pedir parâmetros no método
         return RestClient.create();
     }
 
