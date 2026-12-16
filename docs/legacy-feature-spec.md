@@ -1,6 +1,6 @@
 # Especificação funcional — Mais Papel (legado)
 
-> Levantada em **2026-12-09** a partir de `../controle-papelaria/venda-facil-control` (React 18 + TypeScript + Vite + shadcn/ui + Tailwind + Supabase).
+> Levantada em **2026-12-09** a partir de `../system-mais-papel-front` (React 18 + TypeScript + Vite + shadcn/ui + Tailwind + Supabase).
 > Esta é a **fonte da verdade** para a paridade do novo backend. Onde o código legado divergir desta spec, a spec vence; registre a divergência e pergunte antes de mudar uma regra.
 
 ## 1. Visão geral

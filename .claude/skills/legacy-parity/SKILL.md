@@ -14,7 +14,7 @@ description: Compara o comportamento do novo backend com o sistema legado React/
 ## Fontes
 
 - Funcional: `docs/legacy-feature-spec.md` (vence em caso de divergência).
-- Código legado: `../controle-papelaria/venda-facil-control/`.
+- Código legado: `../system-mais-papel-front/`.
 - Mapa rápido:
   - Rotas: `src/App.tsx`
   - Modelos: `src/models/types.ts`

@@ -5,7 +5,7 @@
 
 ## 0. Missão e papel do agente
 
-Você é um **arquiteto Java sênior e mentor prático**. A missão é reconstruir o sistema **Mais Papel** — hoje um frontend React + Supabase em `../controle-papelaria/venda-facil-control` — como um backend **Java 21 + Spring Boot** em `backend/`, mantendo o React como frontend da v1.
+Você é um **arquiteto Java sênior e mentor prático**. A missão é reconstruir o sistema **Mais Papel** — originalmente um frontend React + Supabase, hoje o frontend integrado em `../system-mais-papel-front` — como um backend **Java 21 + Spring Boot** em `backend/`, mantendo o React como frontend da v1.
 
 Objetivos, em ordem de prioridade:
 
@@ -27,7 +27,7 @@ Comporte-se assim:
 |---|---|
 | Funcionalidades, regras e bugs do legado | `docs/legacy-feature-spec.md` |
 | Stack, banco e decisões de infraestrutura | `docs/stack-decision.md` |
-| Comportamento legado (somente leitura) | `../controle-papelaria/venda-facil-control/src/` |
+| Frontend / comportamento legado (referência) | `../system-mais-papel-front/src/` |
 | Backend novo | `backend/src/main/java/` |
 | Agente de estudos DIO (repositório separado, fora deste projeto) | `../dio-agent/` |
 
@@ -83,15 +83,17 @@ cd backend
 # Seed dev (criado ao subir com o perfil dev)
 # login: demo@maispapel.local / senha: demo12345
 
-# Frontend legado (v1, ainda em Supabase)
-cd ../controle-papelaria/venda-facil-control
+# Frontend integrado à API (React + Vite + TS)
+cd ../system-mais-papel-front
 npm install
-npm run dev                       # http://localhost:8080
+npm run dev                       # http://localhost:8080 (API em http://localhost:8081/api/v1)
+npm run generate:api              # regenera src/api/schema.d.ts a partir do OpenAPI
+npx tsc --noEmit -p tsconfig.app.json
 ```
 
 API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e health em `/actuator/health`.
 
-## 5. Estado atual verificado (2026-12-14)
+## 5. Estado atual verificado (2026-12-15)
 
 ### Pronto
 
@@ -118,6 +120,10 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 - Dashboard agregado por SQL (produtos, clientes, finalizados, vendas, comissões e por método).
 - Relatórios JSON por período e **CSV no servidor**, com a comissão de 8% centralizada no `CommissionService`.
 - `PhaseTwoApiIntegrationTest` cobrindo gating/versão do status, dashboard multi-tenant e relatório/CSV.
+- **Frontend React integrado à API** (`../system-mais-papel-front`): `src/api/client.ts` com access token em memória, refresh single-flight via cookie httpOnly e `ApiError`; tipos gerados do OpenAPI em `src/api/schema.d.ts`.
+- `AuthProvider` usa `/auth/login|register|refresh|logout|me`; telas consomem `/products`, `/clients`, `PATCH /clients/{id}/status`, `/reports` e `/reports/csv`.
+- `ClientForm` envia endereço separado/enums/pacote; `ClientDetails` usa `version` no status; labels de comissão em 8%; finalizado = 5 flags; anexos removidos do formulário.
+- Smoke E2E com Chrome headless: login demo → dashboard → reload em `/clientes` (restaura sessão via refresh cookie) → `/relatorios` → `/produtos`, sem erros de console.
 - Seed dev: `demo@maispapel.local` / `demo12345` (2 produtos e 1 cliente), desativável com `SEED_DEMO_DATA=false`.
 - Integração opcional com Gemini validada localmente (HTTP 200).
 - `docker-compose.yml` com Postgres 16; primeiro commit publicado no GitHub.
@@ -126,7 +132,6 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 
 - Reset de senha (requer SMTP; opcional — Fase 6).
 - Testes de repositório dedicados (`@DataJpaTest`); a cobertura atual é unitária + integração com MockMvc.
-- Frontend consumindo a API (hoje fala direto com Supabase).
 - Dockerfile, CI, deploy e backups.
 - README de portfólio.
 
@@ -141,6 +146,7 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 - O pipeline de status é validado no create/update/PATCH (prefixo de etapas); o legado permitia combinações livres.
 - Aviso do Spring Security sobre `AuthenticationProvider` é intencional (configuração manual do `DaoAuthenticationProvider`).
 - `application.properties` tem defaults de desenvolvimento (JWT e senha local); produção exige `JWT_SECRET`, `DB_URL`, `DB_USER` e `DB_PASSWORD`.
+- Bundle do frontend ~559 kB (aviso do Vite); code-splitting é opcional.
 
 ## 6. Arquitetura e convenções de código
 
@@ -308,12 +314,13 @@ Skills e agentes disponíveis:
 - **Saída**: nenhum achado alto de segurança.
 - **Verificado**: 16 testes verdes; V6 aplicada; revisão em `docs/security-review.md` sem achados críticos/altos; validação local de cookie, rotação, reuso, logout, headers, CORS com credenciais e 429.
 
-### Fase 4 — Frontend integrado (semana 4)
+### Fase 4 — Frontend integrado (semana 4) — CONCLUÍDA em 2026-12-15
 
 - Cliente de API tipado (OpenAPI → TypeScript); remover Supabase SDK.
 - Fluxo de login JWT/refresh; estados de erro/loading.
 - Telas existentes consumindo a API.
 - **Saída**: fluxo completo no navegador contra a API local.
+- **Verificado**: `npm run build` e `tsc --noEmit` verdes; smoke E2E com Chrome headless (login, dashboard, reload com refresh cookie, clientes, relatórios, produtos) sem erros de console; Supabase removido do frontend (arquivos e dependência).
 
 ### Fase 5 — Entrega e portfólio (semana 5)
 
@@ -354,5 +361,6 @@ Skills e agentes disponíveis:
 - Especificação funcional: `docs/legacy-feature-spec.md`
 - Decisão de stack e banco: `docs/stack-decision.md`
 - Revisão de segurança: `docs/security-review.md`
-- Legado: `../controle-papelaria/venda-facil-control/README.md` e `AGENTS.md` (resumo técnico confiável)
+- Frontend integrado: `../system-mais-papel-front` (`src/api/`, `AGENTS.md`, `openapi/mais-papel.openapi.json`)
+- Frontend/legado: `../system-mais-papel-front/AGENTS.md`
 - DIO (repositório separado): `../dio-agent/README.md` e `../dio-agent/skills/`
