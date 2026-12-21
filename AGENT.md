@@ -89,11 +89,17 @@ npm install
 npm run dev                       # http://localhost:8080 (API em http://localhost:8081/api/v1)
 npm run generate:api              # regenera src/api/schema.d.ts a partir do OpenAPI
 npx tsc --noEmit -p tsconfig.app.json
+
+# Docker / produção
+docker build -t mais-papel-api ./backend
+docker build --build-arg VITE_API_URL=http://localhost:8081/api/v1 -t mais-papel-front ../system-mais-papel-front
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+DATABASE_URL=postgresql://postgres:postgrespassword@localhost:5433/maispapel_db ./scripts/backup.sh
 ```
 
 API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e health em `/actuator/health`.
 
-## 5. Estado atual verificado (2026-12-15)
+## 5. Estado atual verificado (2026-12-16)
 
 ### Pronto
 
@@ -124,16 +130,20 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 - `AuthProvider` usa `/auth/login|register|refresh|logout|me`; telas consomem `/products`, `/clients`, `PATCH /clients/{id}/status`, `/reports` e `/reports/csv`.
 - `ClientForm` envia endereço separado/enums/pacote; `ClientDetails` usa `version` no status; labels de comissão em 8%; finalizado = 5 flags; anexos removidos do formulário.
 - Smoke E2E com Chrome headless: login demo → dashboard → reload em `/clientes` (restaura sessão via refresh cookie) → `/relatorios` → `/produtos`, sem erros de console.
+- **Entrega (Fase 5)**: Dockerfiles multi-stage (`backend/Dockerfile` JRE 21 não-root + healthcheck; frontend com nginx e fallback SPA), imagens buildadas/executadas; `docker-compose.prod.yml` + `.env.prod.example`.
+- CI GitHub Actions nos dois repositórios (backend `./mvnw verify` + Docker build; frontend `npm ci` + `tsc` + build); Dependabot.
+- `render.yaml`, `vercel.json`, `public/_redirects`, `docs/deploy.md`; `scripts/backup.sh`/`restore.sh` (backup e restore testados em banco temporário).
+- Perfil `prod,demo` + `DemoDataSeeder` habilitado para demo; READMEs (backend e frontend) com arquitetura, decisões, deploy e 6 screenshots em `docs/screenshots/`.
 - Seed dev: `demo@maispapel.local` / `demo12345` (2 produtos e 1 cliente), desativável com `SEED_DEMO_DATA=false`.
 - Integração opcional com Gemini validada localmente (HTTP 200).
 - `docker-compose.yml` com Postgres 16; primeiro commit publicado no GitHub.
 
 ### Faltando
 
+- Publicar o deploy público (Neon + Render + Vercel/Cloudflare) e preencher as URLs de demo nos READMEs — depende das contas do usuário.
 - Reset de senha (requer SMTP; opcional — Fase 6).
 - Testes de repositório dedicados (`@DataJpaTest`); a cobertura atual é unitária + integração com MockMvc.
-- Dockerfile, CI, deploy e backups.
-- README de portfólio.
+- Anexos por cliente (Fase 6).
 
 ### Dívidas e riscos conhecidos
 
@@ -146,6 +156,7 @@ API em `/api/v1`. Swagger em `/swagger-ui/index.html` (ou `/swagger-ui.html`) e 
 - O pipeline de status é validado no create/update/PATCH (prefixo de etapas); o legado permitia combinações livres.
 - Aviso do Spring Security sobre `AuthenticationProvider` é intencional (configuração manual do `DaoAuthenticationProvider`).
 - `application.properties` tem defaults de desenvolvimento (JWT e senha local); produção exige `JWT_SECRET`, `DB_URL`, `DB_USER` e `DB_PASSWORD`.
+- READMEs ainda têm placeholders de URL de demo até o deploy ser publicado; screenshots foram capturados do ambiente dev e devem ser regerados se a UI mudar.
 - Bundle do frontend ~559 kB (aviso do Vite); code-splitting é opcional.
 
 ## 6. Arquitetura e convenções de código
@@ -322,7 +333,7 @@ Skills e agentes disponíveis:
 - **Saída**: fluxo completo no navegador contra a API local.
 - **Verificado**: `npm run build` e `tsc --noEmit` verdes; smoke E2E com Chrome headless (login, dashboard, reload com refresh cookie, clientes, relatórios, produtos) sem erros de console; Supabase removido do frontend (arquivos e dependência).
 
-### Fase 5 — Entrega e portfólio (semana 5)
+### Fase 5 — Entrega e portfólio (semana 5) — ENTREGÁVEIS CONCLUÍDOS em 2026-12-16
 
 - Dockerfile multi-stage; compose de produção.
 - Neon Free + deploy do backend (Render/VPS) e do frontend (Vercel/Cloudflare Pages).
@@ -330,6 +341,8 @@ Skills e agentes disponíveis:
 - CI no GitHub Actions; README com diagrama, decisões, screenshots/GIF e demo.
 - Dados e conta de demonstração.
 - **Saída**: URL pública + README vendável.
+- **Verificado**: imagens Docker buildadas/executadas (health 200; SPA fallback 200); backup/restore restaurados em banco temporário; `./mvnw verify` 16 verdes; `tsc` + build do frontend verdes; CI, `render.yaml`, `vercel.json`, `docs/deploy.md`, READMEs e 6 screenshots reais.
+- **Pendente**: publicar o deploy e preencher as URLs de demo (depende das contas Neon/Render/Vercel do usuário).
 
 ### Fase 6 — Diferenciais (opcional, só depois da v1)
 

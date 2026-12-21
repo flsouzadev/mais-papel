@@ -27,7 +27,7 @@ import java.time.LocalDate;
  * Desative com SEED_DEMO_DATA=false.
  */
 @Component
-@Profile("dev")
+@Profile({"dev", "demo"})
 @ConditionalOnProperty(prefix = "app", name = "seed-demo-data", havingValue = "true", matchIfMissing = true)
 public class DemoDataSeeder implements CommandLineRunner {
 
